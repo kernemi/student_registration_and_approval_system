@@ -90,13 +90,17 @@ describe('application form and student dashboard', () => {
     const fetchMock = stubApi({
       'GET /api/auth/me': STUDENT,
       'GET /api/applications/me': [],
+      'GET /api/applications/settings': {
+        active_semester: '2027-Spring',
+        departments: ['Physics', 'Mathematics'],
+      },
       'POST /api/applications': DRAFT,
     });
 
     renderAt('/student/applications/new');
 
     expect(await screen.findByRole('heading', { name: 'New application' })).toBeInTheDocument();
-    await user.type(screen.getByLabelText('First name'), 'Abebe');
+    await user.type(await screen.findByLabelText('First name'), 'Abebe');
     await user.type(screen.getByLabelText('Last name'), 'Bikila');
     await user.type(screen.getByLabelText('Phone'), '+251900000001');
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
@@ -111,14 +115,25 @@ describe('application form and student dashboard', () => {
     );
     expect(createCall).toBeDefined();
     expect(JSON.parse(String(createCall?.[1]?.body))).toEqual({
-      department: 'Software Engineering',
-      semester: '2026-Fall',
+      department: 'Physics',
+      semester: '2027-Spring',
       personal_data: {
         first_name: 'Abebe',
         last_name: 'Bikila',
         phone: '+251900000001',
       },
     });
+  });
+
+  it('allows manual entry when settings are unavailable', async () => {
+    stubApi({
+      'GET /api/auth/me': STUDENT,
+      'GET /api/applications/settings': jsonResponse({}, 500),
+    });
+    renderAt('/student/applications/new');
+    expect(await screen.findByText(/enter the department and semester manually/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Semester')).toHaveValue('');
+    expect(screen.getByLabelText('Department')).toBeEnabled();
   });
 
   it('shows the server 400 when trying to edit a submitted application', async () => {
@@ -141,6 +156,7 @@ describe('application form and student dashboard', () => {
     renderAt('/student/applications/a1/edit');
 
     expect(await screen.findByRole('heading', { name: 'Edit application' })).toBeInTheDocument();
+    expect(await screen.findByDisplayValue(SUBMITTED.semester)).toBeInTheDocument();
     expect(await screen.findByRole('status')).toHaveTextContent(/can no longer be edited/i);
 
     await user.click(screen.getByRole('button', { name: 'Save draft' }));

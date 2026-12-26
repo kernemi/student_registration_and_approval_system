@@ -69,7 +69,7 @@ const REVIEW_EVENT_BY_DECISION: Record<ReviewDecision, Event> = {
 
 const updateSettingsSchema = z.object({
   registration_fee_amount: z.number().positive().max(1_000_000).optional(),
-  active_semester: z.string().trim().min(1).max(40).optional(),
+  active_semester: z.string().trim().min(1).max(20).optional(),
   departments: z.array(z.string().trim().min(1).max(80)).min(1).max(50).optional(),
 });
 
