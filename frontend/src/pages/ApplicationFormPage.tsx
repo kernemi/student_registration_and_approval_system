@@ -11,6 +11,7 @@ import {
   type ApplicationStatus,
   type PersonalData,
 } from '../lib/applications.js';
+import { getSystemSettings } from '../lib/admin.js';
 
 interface FormState {
   department: string;
@@ -22,8 +23,8 @@ interface FormState {
 }
 
 const EMPTY_FORM: FormState = {
-  department: 'Software Engineering',
-  semester: '2026-Fall',
+  department: '',
+  semester: '',
   firstName: '',
   lastName: '',
   phone: '',
@@ -54,16 +55,42 @@ export function ApplicationFormPage() {
   const [status, setStatus] = useState<ApplicationStatus | null>(null);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
   const [reviewComment, setReviewComment] = useState<string | null>(null);
-  const [loading, setLoading] = useState(!isNew);
+  const [loading, setLoading] = useState(true);
+  const [departments, setDepartments] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!applicationId) return;
-
     let cancelled = false;
     setLoading(true);
     setError(null);
+
+    if (!applicationId) {
+      setForm(EMPTY_FORM);
+      setDepartments([]);
+      setStatus(null);
+      setReviewComment(null);
+      setTimeline([]);
+      getSystemSettings()
+        .then(({ active_semester, departments }) => {
+          if (cancelled) return;
+          setDepartments(departments);
+          setForm({
+            ...EMPTY_FORM,
+            department: departments[0] ?? '',
+            semester: active_semester,
+          });
+        })
+        .catch(() => {
+          if (!cancelled) setError('Could not load programme settings. Enter the department and semester manually.');
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
 
     getApplication(applicationId)
       .then((application) => {
@@ -169,12 +196,19 @@ export function ApplicationFormPage() {
                 <Input
                   label="Department"
                   name="department"
+                  list={isNew ? "departments" : undefined}
                   value={form.department}
                   onChange={(event) => update('department')(event.target.value)}
                   required
                 />
+                {isNew && (
+                  <datalist id="departments">
+                    {departments.map((name) => <option key={name} value={name} />)}
+                  </datalist>
+                )}
                 <Input
                   label="Semester"
+                  maxLength={20}
                   name="semester"
                   value={form.semester}
                   onChange={(event) => update('semester')(event.target.value)}

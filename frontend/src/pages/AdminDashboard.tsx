@@ -677,6 +677,7 @@ export function AdminDashboard() {
             <Input
               label="Active semester"
               name="activeSemester"
+              maxLength={20}
               value={activeSemester}
               onChange={(e) => setActiveSemester(e.target.value)}
               placeholder="2026-Fall"
